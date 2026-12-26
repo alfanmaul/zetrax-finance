@@ -112,8 +112,8 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _emailCtrl = TextEditingController(text: 'alya@email.com');
-  final _passCtrl = TextEditingController(text: 'ZetraxAman123');
+  final _emailCtrl = TextEditingController();
+  final _passCtrl = TextEditingController();
   bool _obscure = true;
   bool _isLoading = false;
   String? _emailErr;

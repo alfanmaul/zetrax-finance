@@ -24,9 +24,11 @@ class Wallet {
     required this.balance,
     required this.colorValue,
     required this.iconCodePoint,
+    this.initialBalance,
     this.isPrimary = false,
     this.archived = false,
     this.currency = 'IDR',
+    this.sortOrder = 0,
   });
 
   final String id;
@@ -34,22 +36,26 @@ class Wallet {
   final WalletType type;
   final String subtitle;
   final int balance;
+  final int? initialBalance;
   final int colorValue;
   final int iconCodePoint;
   final bool isPrimary;
   final bool archived;
   final String currency;
+  final int sortOrder;
 
   Wallet copyWith({
     String? name,
     WalletType? type,
     String? subtitle,
     int? balance,
+    int? initialBalance,
     int? colorValue,
     int? iconCodePoint,
     bool? isPrimary,
     bool? archived,
     String? currency,
+    int? sortOrder,
   }) {
     return Wallet(
       id: id,
@@ -57,11 +63,13 @@ class Wallet {
       type: type ?? this.type,
       subtitle: subtitle ?? this.subtitle,
       balance: balance ?? this.balance,
+      initialBalance: initialBalance ?? this.initialBalance,
       colorValue: colorValue ?? this.colorValue,
       iconCodePoint: iconCodePoint ?? this.iconCodePoint,
       isPrimary: isPrimary ?? this.isPrimary,
       archived: archived ?? this.archived,
       currency: currency ?? this.currency,
+      sortOrder: sortOrder ?? this.sortOrder,
     );
   }
 }
@@ -78,14 +86,20 @@ class CategoryItem {
     required this.type,
     required this.colorValue,
     required this.iconCodePoint,
+    this.nameEn,
+    this.isDefault = false,
+    this.sortOrder = 0,
     this.isCustom = false,
   });
 
   final String id;
   final String name;
+  final String? nameEn;
   final TransactionType type;
   final int colorValue;
   final int iconCodePoint;
+  final bool isDefault;
+  final int sortOrder;
   final bool isCustom;
 }
 
@@ -106,6 +120,10 @@ class TransactionItem {
     this.receiptLabel,
     this.source = TransactionSource.manual,
     this.recurringPeriod,
+    this.recurringId,
+    this.locationName,
+    this.latitude,
+    this.longitude,
   });
 
   final String id;
@@ -122,6 +140,10 @@ class TransactionItem {
   final String? receiptLabel;
   final TransactionSource source;
   final String? recurringPeriod;
+  final String? recurringId;
+  final String? locationName;
+  final double? latitude;
+  final double? longitude;
 
   TransactionItem copyWith({
     String? title,
@@ -137,6 +159,10 @@ class TransactionItem {
     String? receiptLabel,
     TransactionSource? source,
     String? recurringPeriod,
+    String? recurringId,
+    String? locationName,
+    double? latitude,
+    double? longitude,
   }) {
     return TransactionItem(
       id: id,
@@ -153,6 +179,10 @@ class TransactionItem {
       receiptLabel: receiptLabel ?? this.receiptLabel,
       source: source ?? this.source,
       recurringPeriod: recurringPeriod ?? this.recurringPeriod,
+      recurringId: recurringId ?? this.recurringId,
+      locationName: locationName ?? this.locationName,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
     );
   }
 }
@@ -163,11 +193,21 @@ class BudgetItem {
     required this.id,
     required this.categoryId,
     required this.limitAmount,
+    this.period = 'monthly',
+    this.startDate,
+    this.alert80Sent = false,
+    this.alert100Sent = false,
+    this.isActive = true,
   });
 
   final String id;
   final String categoryId;
   final int limitAmount;
+  final String period;
+  final DateTime? startDate;
+  final bool alert80Sent;
+  final bool alert100Sent;
+  final bool isActive;
 }
 
 @immutable
@@ -178,6 +218,8 @@ class GoalDeposit {
     required this.date,
     required this.walletId,
     this.isWithdrawal = false,
+    this.transactionId,
+    this.note = '',
   });
 
   final String id;
@@ -185,6 +227,8 @@ class GoalDeposit {
   final DateTime date;
   final String walletId;
   final bool isWithdrawal;
+  final String? transactionId;
+  final String note;
 }
 
 @immutable
@@ -196,7 +240,13 @@ class SavingGoal {
     required this.savedAmount,
     required this.sourceWalletId,
     this.deadline,
+    this.icon,
+    this.colorValue,
+    this.imageUrl,
     this.reminderLabel = 'Mingguan',
+    this.lastMilestoneNotified,
+    this.isCompleted = false,
+    this.completedAt,
     this.deposits = const [],
   });
 
@@ -206,7 +256,13 @@ class SavingGoal {
   final int savedAmount;
   final String sourceWalletId;
   final DateTime? deadline;
+  final String? icon;
+  final int? colorValue;
+  final String? imageUrl;
   final String reminderLabel;
+  final int? lastMilestoneNotified;
+  final bool isCompleted;
+  final DateTime? completedAt;
   final List<GoalDeposit> deposits;
 
   double get progress =>
@@ -220,7 +276,13 @@ class SavingGoal {
     int? savedAmount,
     String? sourceWalletId,
     DateTime? deadline,
+    String? icon,
+    int? colorValue,
+    String? imageUrl,
     String? reminderLabel,
+    int? lastMilestoneNotified,
+    bool? isCompleted,
+    DateTime? completedAt,
     List<GoalDeposit>? deposits,
   }) {
     return SavingGoal(
@@ -230,7 +292,14 @@ class SavingGoal {
       savedAmount: savedAmount ?? this.savedAmount,
       sourceWalletId: sourceWalletId ?? this.sourceWalletId,
       deadline: deadline ?? this.deadline,
+      icon: icon ?? this.icon,
+      colorValue: colorValue ?? this.colorValue,
+      imageUrl: imageUrl ?? this.imageUrl,
       reminderLabel: reminderLabel ?? this.reminderLabel,
+      lastMilestoneNotified:
+          lastMilestoneNotified ?? this.lastMilestoneNotified,
+      isCompleted: isCompleted ?? this.isCompleted,
+      completedAt: completedAt ?? this.completedAt,
       deposits: deposits ?? this.deposits,
     );
   }
@@ -254,6 +323,8 @@ class InstallmentPayment {
     required this.amount,
     required this.date,
     required this.walletId,
+    this.transactionId,
+    this.note = '',
   });
 
   final String id;
@@ -261,6 +332,8 @@ class InstallmentPayment {
   final int amount;
   final DateTime date;
   final String walletId;
+  final String? transactionId;
+  final String note;
 }
 
 @immutable
@@ -277,6 +350,8 @@ class InstallmentItem {
     required this.status,
     this.interestRate = 0,
     this.reminders = const ['H-3 · 09.00', 'H-1 · 09.00', 'Hari-H · 09.00'],
+    this.reminderTime = '09:00:00',
+    this.note = '',
     this.payments = const [],
   });
 
@@ -291,6 +366,8 @@ class InstallmentItem {
   final InstallmentStatus status;
   final double interestRate;
   final List<String> reminders;
+  final String reminderTime;
+  final String note;
   final List<InstallmentPayment> payments;
 
   int get remainingTerms => (totalTerms - paidTerms).clamp(0, totalTerms);
@@ -307,6 +384,8 @@ class InstallmentItem {
     InstallmentStatus? status,
     double? interestRate,
     List<String>? reminders,
+    String? reminderTime,
+    String? note,
     List<InstallmentPayment>? payments,
   }) {
     return InstallmentItem(
@@ -321,6 +400,8 @@ class InstallmentItem {
       status: status ?? this.status,
       interestRate: interestRate ?? this.interestRate,
       reminders: reminders ?? this.reminders,
+      reminderTime: reminderTime ?? this.reminderTime,
+      note: note ?? this.note,
       payments: payments ?? this.payments,
     );
   }
@@ -338,6 +419,7 @@ class AppNotification {
     required this.groupLabel,
     required this.kind,
     this.unread = true,
+    this.readAt,
     this.route,
     this.avatarInitials,
   });
@@ -349,10 +431,11 @@ class AppNotification {
   final String groupLabel;
   final NotificationKind kind;
   final bool unread;
+  final DateTime? readAt;
   final String? route;
   final String? avatarInitials;
 
-  AppNotification copyWith({bool? unread}) {
+  AppNotification copyWith({bool? unread, DateTime? readAt}) {
     return AppNotification(
       id: id,
       title: title,
@@ -361,6 +444,7 @@ class AppNotification {
       groupLabel: groupLabel,
       kind: kind,
       unread: unread ?? this.unread,
+      readAt: readAt ?? this.readAt,
       route: route,
       avatarInitials: avatarInitials,
     );
@@ -499,6 +583,9 @@ class UserProfile {
     required this.showOnlineStatus,
     required this.showReadReceipts,
     required this.cardStyle,
+    this.avatarUrl,
+    this.bannerUrl,
+    this.lastSeenAt,
   });
 
   final String displayName;
@@ -512,6 +599,9 @@ class UserProfile {
   final bool showOnlineStatus;
   final bool showReadReceipts;
   final BalanceCardStyle cardStyle;
+  final String? avatarUrl;
+  final String? bannerUrl;
+  final DateTime? lastSeenAt;
 
   UserProfile copyWith({
     String? displayName,
@@ -525,6 +615,9 @@ class UserProfile {
     bool? showOnlineStatus,
     bool? showReadReceipts,
     BalanceCardStyle? cardStyle,
+    String? avatarUrl,
+    String? bannerUrl,
+    DateTime? lastSeenAt,
   }) {
     return UserProfile(
       displayName: displayName ?? this.displayName,
@@ -538,6 +631,9 @@ class UserProfile {
       showOnlineStatus: showOnlineStatus ?? this.showOnlineStatus,
       showReadReceipts: showReadReceipts ?? this.showReadReceipts,
       cardStyle: cardStyle ?? this.cardStyle,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
+      bannerUrl: bannerUrl ?? this.bannerUrl,
+      lastSeenAt: lastSeenAt ?? this.lastSeenAt,
     );
   }
 }

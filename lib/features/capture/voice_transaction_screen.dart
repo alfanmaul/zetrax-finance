@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/services/supabase_service.dart';
 import '../../core/state/models.dart';
 import '../../core/state/zetrax_providers.dart';
 import '../../core/theme/zetrax_tokens.dart';
@@ -116,15 +117,30 @@ class _VoiceTransactionScreenState
 
   void _saveExtracted() {
     final sample = _samples[_sampleIndex];
+    final wallets = ref.read(walletsProvider).where((w) => !w.archived).toList();
+    if (wallets.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tambahkan dompet terlebih dahulu.')),
+      );
+      return;
+    }
+    final cats = ref.read(categoriesProvider);
+    final cat = cats.where((c) => c.id == sample.categoryId).firstOrNull ??
+        cats.where((c) => c.type == TransactionType.expense).firstOrNull;
+    final wallet = wallets.where((w) => w.id == sample.walletId).firstOrNull ??
+        wallets.first;
+    final isSupa = ref.read(authProvider).isSupabaseSession;
     ref.read(transactionsProvider.notifier).addTransaction(
           TransactionItem(
-            id: 'tx_voice_${DateTime.now().millisecondsSinceEpoch}',
+            id: isSupa
+                ? SupabaseService.newUuid()
+                : 'tx_voice_${DateTime.now().millisecondsSinceEpoch}',
             title: sample.title,
             amount: sample.amount,
             type: TransactionType.expense,
-            categoryId: sample.categoryId,
-            walletId: sample.walletId,
-            date: zetraxReferenceNow,
+            categoryId: cat?.id ?? sample.categoryId,
+            walletId: wallet.id,
+            date: isSupa ? DateTime.now() : zetraxReferenceNow,
             note: 'Dicatat lewat suara: "${sample.transcript}"',
             source: TransactionSource.voice,
           ),

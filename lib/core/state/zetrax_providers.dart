@@ -95,12 +95,28 @@ class SettingsNotifier extends Notifier<AppSettings> {
   @override
   AppSettings build() => const AppSettings();
 
+  void replaceFromSupabase(AppSettings settings) {
+    state = settings.copyWith(
+      reduceTransparency: state.reduceTransparency,
+      textScale: state.textScale,
+      biometricEnabled: state.biometricEnabled,
+      pinEnabled: state.pinEnabled,
+      hideInAppSwitcher: state.hideInAppSwitcher,
+    );
+  }
+
   void update(AppSettings Function(AppSettings current) transform) {
     state = transform(state);
+    if (ref.read(authProvider).isSupabaseSession) {
+      SupabaseService.updateSettings(state);
+    }
   }
 
   void toggleHideBalance() {
     state = state.copyWith(hideBalance: !state.hideBalance);
+    if (ref.read(authProvider).isSupabaseSession) {
+      SupabaseService.updateSettings(state);
+    }
   }
 }
 
@@ -126,7 +142,10 @@ class ProfileNotifier extends Notifier<UserProfile> {
   void update(UserProfile Function(UserProfile current) transform) {
     state = transform(state);
     if (ref.read(authProvider).isSupabaseSession) {
-      SupabaseService.upsertProfile(state);
+      SupabaseService.upsertProfile(
+        state,
+        settings: ref.read(settingsProvider),
+      );
     }
   }
 
@@ -182,7 +201,10 @@ class WalletsNotifier extends Notifier<List<Wallet>> {
         if (w.id == walletId)
           () {
             updatedBalance = w.balance + delta;
-            return w.copyWith(balance: updatedBalance);
+            return w.copyWith(
+              balance: updatedBalance,
+              initialBalance: w.initialBalance ?? w.balance,
+            );
           }()
         else
           w,
@@ -441,18 +463,40 @@ class TransactionsNotifier extends Notifier<List<TransactionItem>> {
   }
 
   void addTransaction(TransactionItem item) {
-    state = [item, ...state]..sort((a, b) => b.date.compareTo(a.date));
+    final isSupa = ref.read(authProvider).isSupabaseSession;
+    final hasRecurring =
+        item.recurringPeriod != null && item.recurringPeriod!.isNotEmpty;
+    final effectiveRecurringId =
+        isSupa && hasRecurring && item.recurringId == null
+            ? SupabaseService.newUuid()
+            : item.recurringId;
+    final storedItem = effectiveRecurringId != item.recurringId
+        ? item.copyWith(recurringId: effectiveRecurringId)
+        : item;
+
+    state = [storedItem, ...state]..sort((a, b) => b.date.compareTo(a.date));
     final wallets = ref.read(walletsProvider.notifier);
-    if (item.type == TransactionType.income) {
-      wallets.adjustBalance(item.walletId, item.amount);
-    } else if (item.type == TransactionType.expense) {
-      wallets.adjustBalance(item.walletId, -item.amount);
-    } else if (item.type == TransactionType.transfer && item.toWalletId != null) {
-      wallets.adjustBalance(item.walletId, -(item.amount + item.adminFee));
-      wallets.adjustBalance(item.toWalletId!, item.amount);
+    if (storedItem.type == TransactionType.income) {
+      wallets.adjustBalance(storedItem.walletId, storedItem.amount);
+    } else if (storedItem.type == TransactionType.expense) {
+      wallets.adjustBalance(storedItem.walletId, -storedItem.amount);
+    } else if (storedItem.type == TransactionType.transfer &&
+        storedItem.toWalletId != null) {
+      wallets.adjustBalance(
+        storedItem.walletId,
+        -(storedItem.amount + storedItem.adminFee),
+      );
+      wallets.adjustBalance(storedItem.toWalletId!, storedItem.amount);
     }
-    if (ref.read(authProvider).isSupabaseSession) {
-      SupabaseService.upsertTransaction(item);
+    if (isSupa) {
+      if (hasRecurring && effectiveRecurringId != null) {
+        SupabaseService.upsertRecurringTransaction(
+          id: effectiveRecurringId,
+          tx: storedItem,
+          frequency: storedItem.recurringPeriod!,
+        );
+      }
+      SupabaseService.upsertTransaction(storedItem);
     }
   }
 
@@ -634,6 +678,7 @@ class SavingGoalsNotifier extends Notifier<List<SavingGoal>> {
     bool reachedTarget = false;
     GoalDeposit? createdDeposit;
     int? nextSavedTotal;
+    bool nextCompleted = false;
     state = [
       for (final g in state)
         if (g.id == goalId)
@@ -646,8 +691,11 @@ class SavingGoalsNotifier extends Notifier<List<SavingGoal>> {
                 nextSaved >= g.targetAmount) {
               reachedTarget = true;
             }
+            nextCompleted = g.targetAmount > 0 && nextSaved >= g.targetAmount;
             createdDeposit = GoalDeposit(
-              id: 'gd_${DateTime.now().millisecondsSinceEpoch}',
+              id: ref.read(authProvider).isSupabaseSession
+                  ? SupabaseService.newUuid()
+                  : 'gd_${DateTime.now().millisecondsSinceEpoch}',
               amount: amount,
               date: ref.read(authProvider).isSupabaseSession
                   ? DateTime.now()
@@ -658,6 +706,8 @@ class SavingGoalsNotifier extends Notifier<List<SavingGoal>> {
             nextSavedTotal = nextSaved;
             return g.copyWith(
               savedAmount: nextSaved,
+              isCompleted: nextCompleted,
+              completedAt: nextCompleted ? DateTime.now() : g.completedAt,
               deposits: [createdDeposit!, ...g.deposits],
             );
           }()
@@ -674,6 +724,7 @@ class SavingGoalsNotifier extends Notifier<List<SavingGoal>> {
         goalId: goalId,
         deposit: createdDeposit!,
         nextSavedAmount: nextSavedTotal!,
+        isCompleted: nextCompleted,
       );
     }
     return reachedTarget;
@@ -755,6 +806,12 @@ class InstallmentsNotifier extends Notifier<List<InstallmentItem>> {
       for (final item in state)
         if (item.id == id) item.copyWith(reminders: reminders) else item,
     ];
+    if (ref.read(authProvider).isSupabaseSession) {
+      SupabaseService.updateInstallmentReminders(
+        installmentId: id,
+        reminders: reminders,
+      );
+    }
   }
 
   void markPaid(String id, String walletId) {
@@ -765,6 +822,9 @@ class InstallmentsNotifier extends Notifier<List<InstallmentItem>> {
     InstallmentStatus? nextStatus;
     final isSupa = ref.read(authProvider).isSupabaseSession;
     final nowDate = isSupa ? DateTime.now() : zetraxReferenceNow;
+    final txId = isSupa
+        ? SupabaseService.newUuid()
+        : 'tx_inst_${DateTime.now().millisecondsSinceEpoch}';
 
     state = [
       for (final item in state)
@@ -780,11 +840,15 @@ class InstallmentsNotifier extends Notifier<List<InstallmentItem>> {
             final computedStatus =
                 isLunas ? InstallmentStatus.paidOff : InstallmentStatus.active;
             final payment = InstallmentPayment(
-              id: 'ip_${DateTime.now().millisecondsSinceEpoch}',
+              id: isSupa
+                  ? SupabaseService.newUuid()
+                  : 'ip_${DateTime.now().millisecondsSinceEpoch}',
               termNumber: nextPaid,
               amount: item.monthlyAmount,
               date: nowDate,
               walletId: walletId,
+              transactionId: txId,
+              note: 'Angsuran $nextPaid/${item.totalTerms}',
             );
             paidTarget = item;
             createdPayment = payment;
@@ -804,13 +868,21 @@ class InstallmentsNotifier extends Notifier<List<InstallmentItem>> {
     ];
 
     if (paidTarget != null) {
+      final cats = ref.read(categoriesProvider);
+      final instCat = cats
+              .where((c) =>
+                  c.type == TransactionType.expense &&
+                  (c.name.toLowerCase().contains('cicilan') ||
+                      c.name.toLowerCase().contains('tagihan')))
+              .firstOrNull ??
+          cats.where((c) => c.type == TransactionType.expense).firstOrNull;
       ref.read(transactionsProvider.notifier).addTransaction(
             TransactionItem(
-              id: 'tx_inst_${DateTime.now().millisecondsSinceEpoch}',
+              id: txId,
               title: 'Cicilan ${paidTarget!.name}',
               amount: paidTarget!.monthlyAmount,
               type: TransactionType.expense,
-              categoryId: 'c_tagihan',
+              categoryId: instCat?.id ?? '',
               walletId: walletId,
               date: nowDate,
               note:
@@ -829,6 +901,7 @@ class InstallmentsNotifier extends Notifier<List<InstallmentItem>> {
           nextPaidTerms: nextPaidCount!,
           nextDueDate: nextDue!,
           nextStatus: nextStatus!,
+          transactionId: txId,
         );
       }
     }
@@ -904,7 +977,7 @@ class NotificationsNotifier extends Notifier<List<AppNotification>> {
   void markRead(String id) {
     state = [
       for (final n in state)
-        if (n.id == id) n.copyWith(unread: false) else n,
+        if (n.id == id) n.copyWith(unread: false, readAt: DateTime.now()) else n,
     ];
     if (ref.read(authProvider).isSupabaseSession) {
       SupabaseService.markNotificationRead(id);
@@ -912,7 +985,8 @@ class NotificationsNotifier extends Notifier<List<AppNotification>> {
   }
 
   void markAllRead() {
-    state = [for (final n in state) n.copyWith(unread: false)];
+    final now = DateTime.now();
+    state = [for (final n in state) n.copyWith(unread: false, readAt: now)];
     if (ref.read(authProvider).isSupabaseSession) {
       SupabaseService.markAllNotificationsRead();
     }
@@ -1131,6 +1205,11 @@ class SupabaseSyncController {
     if (snapshot == null) return false;
     if (snapshot.profile != null) {
       ref.read(profileProvider.notifier).replaceFromSupabase(snapshot.profile!);
+    }
+    if (snapshot.settings != null) {
+      ref
+          .read(settingsProvider.notifier)
+          .replaceFromSupabase(snapshot.settings!);
     }
     ref.read(walletsProvider.notifier).replaceFromSupabase(snapshot.wallets);
     ref

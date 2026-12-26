@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/services/supabase_service.dart';
 import '../../core/state/models.dart';
 import '../../core/state/zetrax_providers.dart';
 import '../../core/theme/zetrax_tokens.dart';
@@ -33,15 +34,32 @@ class _ReceiptScannerScreenState extends ConsumerState<ReceiptScannerScreen> {
   }
 
   void _saveReceipt() {
+    final wallets = ref.read(walletsProvider).where((w) => !w.archived).toList();
+    if (wallets.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tambahkan dompet terlebih dahulu.')),
+      );
+      return;
+    }
+    final cats = ref.read(categoriesProvider);
+    final cat = cats
+            .where((c) =>
+                c.type == TransactionType.expense &&
+                c.name.toLowerCase().contains('belanja'))
+            .firstOrNull ??
+        cats.where((c) => c.type == TransactionType.expense).firstOrNull;
+    final isSupa = ref.read(authProvider).isSupabaseSession;
     ref.read(transactionsProvider.notifier).addTransaction(
           TransactionItem(
-            id: 'tx_scan_${DateTime.now().millisecondsSinceEpoch}',
+            id: isSupa
+                ? SupabaseService.newUuid()
+                : 'tx_scan_${DateTime.now().millisecondsSinceEpoch}',
             title: 'Toko Harian',
             amount: 128500,
             type: TransactionType.expense,
-            categoryId: 'c_belanja',
-            walletId: 'w_bca',
-            date: zetraxReferenceNow,
+            categoryId: cat?.id ?? 'c_belanja',
+            walletId: wallets.first.id,
+            date: isSupa ? DateTime.now() : zetraxReferenceNow,
             note: 'Susu UHT, Roti Gandum, Telur Ayam, Air Mineral, Buah Segar',
             receiptLabel: 'TOKO HARIAN · Rp 128.500',
             source: TransactionSource.scan,

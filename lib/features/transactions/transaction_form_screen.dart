@@ -226,11 +226,22 @@ class _TransactionFormScreenState
     if (_amount <= 0) return;
     final categories = ref.read(categoriesProvider);
     final wallets = ref.read(walletsProvider);
-    final fallbackCat = categories.firstWhere((c) => c.type == _type);
-    final catId = _categoryId ?? fallbackCat.id;
+    if (wallets.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Buat dompet terlebih dahulu di tab Dompet.'),
+        ),
+      );
+      return;
+    }
+    final fallbackCat =
+        categories.where((c) => c.type == _type).firstOrNull ??
+            categories.firstOrNull;
+    final catId = _categoryId ?? fallbackCat?.id ?? '';
     final wId = _walletId ?? wallets.first.id;
+    final matchedCat = categories.where((c) => c.id == catId).firstOrNull;
     final title = _titleCtrl.text.trim().isEmpty
-        ? categories.firstWhere((c) => c.id == catId).name
+        ? (matchedCat?.name ?? 'Transaksi')
         : _titleCtrl.text.trim();
 
     if (_existing != null) {

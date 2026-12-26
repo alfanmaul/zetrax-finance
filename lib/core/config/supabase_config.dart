@@ -11,5 +11,7 @@ abstract final class SupabaseConfig {
     defaultValue: 'sb_publishable_WQGu3E6Rsh75sSzJjv5hbw_CmLroK7H',
   );
 
+  static const String restBaseUrl = '$url/rest/v1';
+
   static String get projectHost => Uri.tryParse(url)?.host ?? url;
 }

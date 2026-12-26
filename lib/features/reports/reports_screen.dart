@@ -202,7 +202,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                                   .name,
                           selected: _walletId != null,
                           onTap: () => setState(() {
-                            if (_walletId == null) {
+                            if (_walletId == null && wallets.isNotEmpty) {
                               _walletId = wallets.first.id;
                             } else {
                               _walletId = null;

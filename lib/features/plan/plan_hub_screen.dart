@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/services/supabase_service.dart';
 import '../../core/state/models.dart';
 import '../../core/state/zetrax_providers.dart';
 import '../../core/theme/zetrax_tokens.dart';
@@ -105,7 +106,7 @@ class _PlanHubScreenState extends ConsumerState<PlanHubScreen> {
                         0;
                     ref.read(walletsProvider.notifier).addWallet(
                           Wallet(
-                            id: 'w_${DateTime.now().millisecondsSinceEpoch}',
+                            id: SupabaseService.newUuid(),
                             name: name,
                             type: type,
                             subtitle: subCtrl.text.trim().isEmpty
@@ -129,6 +130,12 @@ class _PlanHubScreenState extends ConsumerState<PlanHubScreen> {
   }
 
   void _openCreateGoalSheet(List<Wallet> wallets) {
+    if (wallets.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tambahkan dompet terlebih dahulu.')),
+      );
+      return;
+    }
     final nameCtrl = TextEditingController();
     final targetCtrl = TextEditingController(text: '5000000');
     String walletId = wallets.first.id;
@@ -197,7 +204,7 @@ class _PlanHubScreenState extends ConsumerState<PlanHubScreen> {
                     if (name.isEmpty || target <= 0) return;
                     ref.read(savingGoalsProvider.notifier).addGoal(
                           SavingGoal(
-                            id: 'g_${DateTime.now().millisecondsSinceEpoch}',
+                            id: SupabaseService.newUuid(),
                             name: name,
                             targetAmount: target,
                             savedAmount: 0,
@@ -218,6 +225,12 @@ class _PlanHubScreenState extends ConsumerState<PlanHubScreen> {
   }
 
   void _openAddInstallmentSheet(List<Wallet> wallets) {
+    if (wallets.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tambahkan dompet terlebih dahulu.')),
+      );
+      return;
+    }
     final nameCtrl = TextEditingController();
     final monthlyCtrl = TextEditingController(text: '500000');
     final tenorCtrl = TextEditingController(text: '12');
@@ -285,7 +298,7 @@ class _PlanHubScreenState extends ConsumerState<PlanHubScreen> {
                     if (name.isEmpty || monthly <= 0 || tenor <= 0) return;
                     ref.read(installmentsProvider.notifier).addInstallment(
                           InstallmentItem(
-                            id: 'i_${DateTime.now().millisecondsSinceEpoch}',
+                            id: SupabaseService.newUuid(),
                             name: name,
                             totalLoan: monthly * tenor,
                             totalTerms: tenor,
@@ -1035,6 +1048,30 @@ class _WalletTransferScreenState extends ConsumerState<WalletTransferScreen> {
     final wallets =
         ref.watch(walletsProvider).where((w) => !w.archived).toList();
     final reduceMotion = ref.watch(settingsProvider).reduceMotion;
+
+    if (wallets.isEmpty) {
+      return Scaffold(
+        backgroundColor: zc.background,
+        body: AnimatedMintBackdrop(
+          reduceMotion: reduceMotion,
+          child: SafeArea(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(ZetraxSpace.s24),
+                child: ZetraxEmptyState(
+                  icon: Icons.account_balance_wallet_outlined,
+                  title: 'Belum ada dompet',
+                  subtitle:
+                      'Tambahkan minimal dua dompet terlebih dahulu untuk melakukan transfer.',
+                  actionLabel: 'Kembali',
+                  onAction: () => context.pop(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     _fromId ??= wallets.first.id;
     _toId ??= wallets.length > 1 ? wallets[1].id : wallets.first.id;

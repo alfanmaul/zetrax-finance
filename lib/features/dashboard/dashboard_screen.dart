@@ -547,19 +547,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             )
                           else
                             ...transactions.take(5).map((tx) {
-                              final cat = categories.firstWhere(
-                                (c) => c.id == tx.categoryId,
-                                orElse: () => categories.first,
-                              );
-                              final wallet = wallets.firstWhere(
-                                (w) => w.id == tx.walletId,
-                                orElse: () => wallets.first,
-                              );
+                              final cat = categories
+                                  .where((c) => c.id == tx.categoryId)
+                                  .firstOrNull;
+                              final wallet = wallets
+                                  .where((w) => w.id == tx.walletId)
+                                  .firstOrNull;
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 8),
                                 child: TransactionRow(
                                   tx: tx,
-                                  metadata: '${cat.name} · ${wallet.name}',
+                                  metadata:
+                                      '${cat?.name ?? (tx.type == TransactionType.transfer ? 'Transfer' : 'Lainnya')} · ${wallet?.name ?? 'Dompet'}',
                                   hideAmount: settings.hideBalance,
                                   onTap: () =>
                                       context.push('/transaction/${tx.id}'),
